@@ -17,7 +17,8 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col font-sans">
+      {/* Browser extensions (e.g. ColorZilla, Grammarly) add attributes to <body> before React loads. */}
+      <body className="flex min-h-full flex-col font-sans" suppressHydrationWarning>
         <header className="border-b border-slate-200 bg-white">
           <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
             <Link href="/" className="font-semibold tracking-tight">
