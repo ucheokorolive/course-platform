@@ -8,7 +8,7 @@
  * computer, so there is no encoding bill. Without R2_* env vars it writes to .storage/ (dev).
  */
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
@@ -104,7 +104,7 @@ async function main() {
     for (const r of renditions) {
       const width = Math.round((src.width * r.height) / src.height / 2) * 2;
       const dir = path.join(work, `${r.height}p`);
-      execFileSync("mkdir", ["-p", dir]);
+      mkdirSync(dir, { recursive: true });
       console.log(`  Encoding ${r.height}p…`);
       const res = spawnSync("ffmpeg", [
         "-y", "-hide_banner", "-loglevel", "error", "-stats", "-i", file,
