@@ -1,0 +1,354 @@
+// Course platform data model.
+// Money is always stored in minor units (kobo for NGN, pesewas for GHS, cents for USD).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  STUDENT
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         Role     @default(STUDENT)
+  createdAt    DateTime @default(now())
+
+  sessions      Session[]
+  enrollments   Enrollment[]
+  progress      LessonProgress[]
+  quizAttempts  QuizAttempt[]
+  comments      Comment[]
+  orders        Order[]
+  subscriptions Subscription[]
+}
+
+model Session {
+  id        String   @id // random token stored (hashed) in cookie
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+// ─── Content ────────────────────────────────────────────────────────────────
+
+model Course {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  subtitle    String   @default("")
+  description String   @default("") // markdown
+  coverUrl    String?
+  published   Boolean  @default(false)
+  // When true, a lesson stays locked until every earlier lesson is completed.
+  sequential  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  sections    Section[]
+  enrollments Enrollment[]
+  products    ProductCourse[]
+}
+
+model Section {
+  id       String   @id @default(cuid())
+  courseId String
+  course   Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title    String
+  position Int
+  lessons  Lesson[]
+
+  @@index([courseId, position])
+}
+
+model Lesson {
+  id          String  @id @default(cuid())
+  sectionId   String
+  section     Section @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  title       String
+  position    Int
+  content     String  @default("") // markdown
+  // R2 prefix of the HLS output produced by `npm run video:upload`, e.g. "videos/intro-abc123"
+  videoKey    String?
+  durationSec Int?
+  // Free preview lessons can be watched without buying.
+  isPreview   Boolean @default(false)
+  // Drip: available N days after the student's enrollment started...
+  dripDays    Int?
+  // ...or on a fixed calendar date (wins over dripDays when set).
+  dripDate    DateTime?
+
+  attachments Attachment[]
+  quiz        Quiz?
+  progress    LessonProgress[]
+  comments    Comment[]
+
+  @@index([sectionId, position])
+}
+
+model Attachment {
+  id        String   @id @default(cuid())
+  lessonId  String
+  lesson    Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  fileName  String
+  key       String // R2 object key
+  sizeBytes Int
+  mimeType  String
+  createdAt DateTime @default(now())
+}
+
+model Quiz {
+  id          String         @id @default(cuid())
+  lessonId    String         @unique
+  lesson      Lesson         @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  passPercent Int            @default(70)
+  questions   QuizQuestion[]
+  attempts    QuizAttempt[]
+}
+
+model QuizQuestion {
+  id       String       @id @default(cuid())
+  quizId   String
+  quiz     Quiz         @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  prompt   String
+  position Int
+  options  QuizOption[]
+}
+
+model QuizOption {
+  id         String       @id @default(cuid())
+  questionId String
+  question   QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  text       String
+  isCorrect  Boolean      @default(false)
+  position   Int
+}
+
+model QuizAttempt {
+  id        String   @id @default(cuid())
+  quizId    String
+  quiz      Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  score     Int // percent 0-100
+  passed    Boolean
+  answers   Json // { [questionId]: optionId[] }
+  createdAt DateTime @default(now())
+
+  @@index([quizId, userId])
+}
+
+model LessonProgress {
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId    String
+  lesson      Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  completedAt DateTime @default(now())
+
+  @@id([userId, lessonId])
+}
+
+model Comment {
+  id        String    @id @default(cuid())
+  lessonId  String
+  lesson    Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parentId  String?
+  parent    Comment?  @relation("Replies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   Comment[] @relation("Replies")
+  body      String
+  createdAt DateTime  @default(now())
+
+  @@index([lessonId, createdAt])
+}
+
+// ─── Commerce ───────────────────────────────────────────────────────────────
+
+enum PriceType {
+  ONE_TIME
+  SUBSCRIPTION
+}
+
+enum BillingInterval {
+  MONTHLY
+  QUARTERLY
+  YEARLY
+}
+
+// A Product is what students buy. One product can unlock one course or a bundle of courses.
+model Product {
+  id          String           @id @default(cuid())
+  slug        String           @unique
+  name        String
+  description String           @default("")
+  priceType   PriceType
+  amount      Int // minor units
+  currency    String           @default("NGN")
+  interval    BillingInterval? // subscriptions only
+  trialDays   Int              @default(0) // subscriptions only
+  active      Boolean          @default(true)
+  createdAt   DateTime         @default(now())
+
+  courses       ProductCourse[]
+  orders        Order[]
+  subscriptions Subscription[]
+  coupons       CouponProduct[]
+}
+
+model ProductCourse {
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  courseId  String
+  course    Course  @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@id([productId, courseId])
+}
+
+enum DiscountType {
+  PERCENT
+  FIXED
+}
+
+model Coupon {
+  id             String          @id @default(cuid())
+  code           String          @unique // stored upper-case
+  discountType   DiscountType
+  value          Int // percent (1-100) or minor units
+  maxRedemptions Int?
+  redemptions    Int             @default(0)
+  expiresAt      DateTime?
+  active         Boolean         @default(true)
+  // For subscriptions: apply discount to the first N billing cycles (null = forever).
+  durationCycles Int?            @default(1)
+  createdAt      DateTime        @default(now())
+  // Empty = valid on every product.
+  products       CouponProduct[]
+  orders         Order[]
+}
+
+model CouponProduct {
+  couponId  String
+  coupon    Coupon  @relation(fields: [couponId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([couponId, productId])
+}
+
+enum PaymentProvider {
+  PAYSTACK
+  FLUTTERWAVE
+  MOCK
+  MANUAL
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum OrderKind {
+  PURCHASE // one-time product
+  SUBSCRIPTION_START // first subscription payment
+  TRIAL_VERIFICATION // small card-verification charge, refunded
+  RENEWAL // recurring charge
+}
+
+model Order {
+  id             String          @id @default(cuid())
+  reference      String          @unique // our reference, sent to the provider
+  userId         String
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId      String
+  product        Product         @relation(fields: [productId], references: [id])
+  kind           OrderKind
+  provider       PaymentProvider
+  status         OrderStatus     @default(PENDING)
+  amount         Int // minor units actually charged
+  currency       String
+  couponId       String?
+  coupon         Coupon?         @relation(fields: [couponId], references: [id])
+  discountAmount Int             @default(0)
+  subscriptionId String?
+  subscription   Subscription?   @relation(fields: [subscriptionId], references: [id])
+  providerTxId   String?
+  failureReason  String?
+  createdAt      DateTime        @default(now())
+  paidAt         DateTime?
+
+  @@index([userId])
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELED // will not renew; access continues until currentPeriodEnd
+  EXPIRED // access ended
+}
+
+// Subscriptions are billed by this app (see src/lib/billing.ts), not by the provider,
+// so trials, coupons and retries behave the same on Paystack and Flutterwave.
+model Subscription {
+  id                 String             @id @default(cuid())
+  userId             String
+  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId          String
+  product            Product            @relation(fields: [productId], references: [id])
+  provider           PaymentProvider
+  status             SubscriptionStatus
+  // Reusable card authorization: Paystack authorization_code / Flutterwave card token.
+  authorization      String?
+  authEmail          String?
+  cardLast4          String?
+  currentPeriodEnd   DateTime
+  cancelAtPeriodEnd  Boolean            @default(false)
+  failedAttempts     Int                @default(0)
+  nextRetryAt        DateTime?
+  couponId           String?
+  couponCyclesLeft   Int? // null = forever (when couponId is set)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  orders      Order[]
+  enrollments Enrollment[]
+
+  @@index([status, currentPeriodEnd])
+}
+
+enum EnrollmentSource {
+  PURCHASE
+  SUBSCRIPTION
+  MANUAL
+}
+
+// Grants a user access to a course. Drip schedules count from startedAt.
+model Enrollment {
+  id             String           @id @default(cuid())
+  userId         String
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId       String
+  course         Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  source         EnrollmentSource
+  subscriptionId String?
+  subscription   Subscription?    @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  startedAt      DateTime         @default(now())
+  revokedAt      DateTime?
+
+  @@index([userId, courseId])
+}

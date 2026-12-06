@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Local dev file storage (uploaded videos/attachments)
+    ".storage/**",
   ]),
 ]);
 
