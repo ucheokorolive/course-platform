@@ -103,6 +103,8 @@ Amounts are stored in minor units (kobo), and Flutterwave conversions are handle
    ]
    ```
 
+Already uploaded files while testing locally? Run `npm run storage:push` once to copy the `.storage/` folder into R2.
+
 **Cost:** storage is $0.015/GB-month (the first 10 GB are free), and **bandwidth is free**. 20 hours of course
 video in three qualities takes about 60 GB, which is roughly $1/month no matter how many students watch.
 
