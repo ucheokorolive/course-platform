@@ -1,0 +1,24 @@
+{
+  "name": "growth-helper",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Finds formats taking off in your niche on X, learns your preferences, and suggests what to post next. You write the posts.",
+  "scripts": {
+    "scan": "tsx --env-file-if-exists=.env src/cli.ts scan",
+    "review": "tsx --env-file-if-exists=.env src/cli.ts review",
+    "next": "tsx --env-file-if-exists=.env src/cli.ts next",
+    "prefs": "tsx --env-file-if-exists=.env src/cli.ts prefs",
+    "test": "tsx --test src/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "tsx": "^4.20.0",
+    "typescript": "^5"
+  }
+}

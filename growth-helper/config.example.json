@@ -1,0 +1,20 @@
+{
+  "handle": "your_x_handle",
+  "niche": "online course creators and educators who sell cohort courses",
+  "searchQueries": [
+    "(\"online course\" OR \"cohort course\") -is:retweet -is:reply lang:en",
+    "(course creator OR \"teaching online\") -is:retweet -is:reply lang:en"
+  ],
+  "minMultiple": 10,
+  "minAuthorFollowers": 500,
+  "maxAuthorsToBaseline": 40,
+  "myIdeas": [
+    "Why most course students drop off in week 2 and how drip content fixes it",
+    "What I learned pricing my first cohort in naira vs dollars"
+  ],
+  "myVoice": "Plain, direct, a bit dry. Short sentences. Real numbers from my own launches. No hype words, no emojis.",
+  "samplePosts": [
+    "Paste 3-5 of your own posts here so it can match your voice when it explains fit."
+  ],
+  "wellPerformingMultiple": 2
+}
